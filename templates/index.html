@@ -1,0 +1,409 @@
+<!-- templates/index.html -->
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description"
+        content="LinkFlix — The Netflix of URL shorteners. Shorten, share, and track links in style.">
+    <title>LinkFlix — Short Links, Big Impact</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+
+<body>
+
+    <!-- ══════════════════════════════════════════
+         NAVBAR
+    ══════════════════════════════════════════ -->
+    <!-- <nav class="navbar" id="navbar">
+        <a class="nav-logo" href="/">
+            <div class="nav-logo-icon">L</div>
+            <span class="nav-logo-text">Link<span>Flix</span></span>
+        </a>
+        <span class="nav-badge">Free</span>
+    </nav> -->
+
+    <!-- ══════════════════════════════════════════
+         HERO SECTION
+    ══════════════════════════════════════════ -->
+    <section class="hero">
+        <div class="hero-grid"></div>
+
+        <div class="hero-content">
+            <div class="hero-icon">🔗</div>
+
+            <h1>
+                Shorten URLs<br>
+                <span class="accent">like a Pro</span>
+            </h1>
+
+            <p class="hero-subtitle">
+                Transform any long link into a clean, trackable short URL.
+                Fast, free, and beautifully simple.
+            </p>
+
+            <!-- Input -->
+            <div class="hero-input-wrapper">
+                <input type="text" id="urlInput"
+                    placeholder="Paste your long URL here... https://example.com/very/long/path" autocomplete="off" />
+                <button id="shortenBtn" onclick="shortenURL()">
+                    Get Short Link
+                </button>
+            </div>
+
+            <!-- Stats strip -->
+            <div class="stats-strip" id="statsStrip">
+                <div class="stat-item">
+                    <div class="num" id="statTotal">0<span>+</span></div>
+                    <div class="label">Links Created</div>
+                </div>
+                <div class="stat-item">
+                    <div class="num" id="statClicks">0<span>+</span></div>
+                    <div class="label">Total Clicks</div>
+                </div>
+                <div class="stat-item">
+                    <div class="num">100<span>%</span></div>
+                    <div class="label">Free Forever</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ══════════════════════════════════════════
+         ERROR MESSAGE
+    ══════════════════════════════════════════ -->
+    <div class="error-msg" id="errorMsg"></div>
+
+    <!-- ══════════════════════════════════════════
+         RESULT CARD
+    ══════════════════════════════════════════ -->
+    <div class="result-card" id="resultCard">
+        <div class="result-header">
+            <span class="result-badge">✓ Ready</span>
+            <span class="result-title">Your short link has been created</span>
+        </div>
+
+        <div class="short-url-display">
+            <a href="#" id="shortUrlLink" target="_blank">Loading...</a>
+            <button class="copy-btn" id="copyBtn" onclick="copyToClipboard(this)">📋 Copy</button>
+        </div>
+
+        <div class="result-original">
+            <strong>Original:</strong>
+            <span id="originalUrlDisplay"></span>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════
+         MAIN CONTENT — URL Grid
+    ══════════════════════════════════════════ -->
+    <main class="main-content">
+        <div class="section-header">
+            <div>
+                <div class="section-title">Your <span>Links</span></div>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px">
+                <span class="section-meta" id="urlCountLabel">Loading...</span>
+                <button class="refresh-btn" onclick="loadURLs()">↺ Refresh</button>
+            </div>
+        </div>
+
+        <div class="url-grid" id="urlsList">
+            <!-- Cards injected by JS -->
+            <div class="empty-state">
+                <span class="empty-icon">🎬</span>
+                <h3>No links yet</h3>
+                <p>Paste a URL above and hit "Get Short Link" to start</p>
+            </div>
+        </div>
+
+        <div class="pagination-bar" id="paginationBar" style="display:none"></div>
+    </main>
+
+
+    <script>
+        /*
+        ============================================================
+        LINKFLIX — JavaScript
+        Handles API calls, DOM updates, and animations
+        ============================================================
+        */
+
+        let lastCreatedUrl = null;
+
+        // ── Navbar scroll effect ────────────────────────────────
+        window.addEventListener('scroll', () => {
+            document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 50);
+        });
+
+        // ── Enter key shortcut ──────────────────────────────────
+        document.getElementById('urlInput').addEventListener('keydown', e => {
+            if (e.key === 'Enter') shortenURL();
+        });
+
+
+        // ============================================================
+        // SHORTEN URL
+        // ============================================================
+        async function shortenURL() {
+            const input = document.getElementById('urlInput');
+            const url = input.value.trim();
+
+            if (!url) { showError('Please enter a URL to shorten'); return; }
+
+            if (!url.startsWith('http://') && !url.startsWith('https://')) {
+                showError('URL must start with http:// or https://');
+                return;
+            }
+
+            const btn = document.getElementById('shortenBtn');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner"></span> Shortening...';
+
+            hideError();
+            hideResult();
+
+            try {
+                const response = await fetch('/api/shorten', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    lastCreatedUrl = data.data;
+                    showResult(data.data);
+                    input.value = '';
+                    loadURLs();
+                } else {
+                    showError(data.error || 'Failed to shorten URL');
+                }
+
+            } catch (err) {
+                showError('Network error — is the server running?');
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = 'Get Short Link';
+            }
+        }
+
+
+        // ============================================================
+        // SHOW / HIDE RESULT
+        // ============================================================
+        function showResult(urlData) {
+            const card = document.getElementById('resultCard');
+            const link = document.getElementById('shortUrlLink');
+            const orig = document.getElementById('originalUrlDisplay');
+
+            link.href = urlData.short_url;
+            link.textContent = urlData.short_url;
+
+            const max = 72;
+            orig.textContent = urlData.original_url.length > max
+                ? urlData.original_url.substring(0, max) + '…'
+                : urlData.original_url;
+
+            card.classList.add('show');
+            card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+
+        function hideResult() {
+            document.getElementById('resultCard').classList.remove('show');
+        }
+
+
+        // ============================================================
+        // COPY TO CLIPBOARD
+        // ============================================================
+        async function copyToClipboard(btn) {
+            if (!lastCreatedUrl) return;
+            try {
+                await navigator.clipboard.writeText(lastCreatedUrl.short_url);
+                const targetBtn = btn || document.getElementById('copyBtn');
+                const prevHTML = targetBtn.innerHTML;
+
+                targetBtn.innerHTML = '✓ Copied!';
+                targetBtn.classList.add('copied');
+
+                setTimeout(() => {
+                    targetBtn.innerHTML = prevHTML;
+                    targetBtn.classList.remove('copied');
+                }, 2000);
+            } catch (e) {
+                console.warn('Clipboard write failed:', e);
+            }
+        }
+
+
+        // ============================================================
+        // LOAD ALL URLs — Netflix card grid
+        // ============================================================
+        async function loadURLs() {
+            const grid = document.getElementById('urlsList');
+
+            // Show skeleton loaders
+            grid.innerHTML = Array(4).fill(0).map(() => `
+                <div class="loading-card">
+                    <div class="skeleton" style="height:14px;width:60%;margin-bottom:12px"></div>
+                    <div class="skeleton" style="height:10px;width:90%;margin-bottom:8px"></div>
+                    <div class="skeleton" style="height:10px;width:70%"></div>
+                </div>
+            `).join('');
+
+            try {
+                const response = await fetch('/api/urls?per_page=12');
+                const data = await response.json();
+
+                if (data.success && data.data.urls.length > 0) {
+                    const urls = data.data.urls;
+                    const { total_urls, total_pages, current_page } = data.data.pagination;
+
+                    // Update stat counters
+                    document.getElementById('statTotal').innerHTML =
+                        `${total_urls}<span>+</span>`;
+
+                    const totalClicks = urls.reduce((s, u) => s + (u.click_count || 0), 0);
+                    document.getElementById('statClicks').innerHTML =
+                        `${totalClicks}<span>+</span>`;
+
+                    document.getElementById('urlCountLabel').textContent =
+                        `${total_urls} link${total_urls !== 1 ? 's' : ''}`;
+
+                    // Build cards with staggered animation
+                    grid.innerHTML = urls.map((url, i) => `
+                        <div class="url-card" id="url-${url.short_code}"
+                             style="animation-delay:${i * 60}ms">
+                            <div class="url-card-strip"></div>
+                            <div class="url-card-body">
+                                <div class="url-card-link">
+                                    <div class="url-card-icon">🔗</div>
+                                    <a href="${url.short_url}"
+                                       class="url-card-short"
+                                       target="_blank"
+                                       title="${url.short_url}">
+                                        ${url.short_url}
+                                    </a>
+                                </div>
+                                <div class="url-card-original" title="${url.original_url}">
+                                    ${url.original_url}
+                                </div>
+                                <div class="url-card-footer">
+                                    <div class="url-card-stats">
+                                        <div class="url-stat-pill">
+                                            <span class="dot"></span>
+                                            <span class="val">${url.click_count}</span>
+                                            <span>clicks</span>
+                                        </div>
+                                        <div class="url-stat-pill">
+                                            <span>${formatDate(url.created_at)}</span>
+                                        </div>
+                                    </div>
+                                    <button
+                                        class="card-delete-btn"
+                                        onclick="deleteURL('${url.short_code}')"
+                                        title="Delete">
+                                        🗑
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    `).join('');
+
+                    // Pagination
+                    const pagBar = document.getElementById('paginationBar');
+                    if (total_pages > 1) {
+                        pagBar.style.display = 'block';
+                        pagBar.textContent =
+                            `Showing ${urls.length} of ${total_urls} links · Page ${current_page} of ${total_pages}`;
+                    } else {
+                        pagBar.style.display = 'none';
+                    }
+
+                } else {
+                    document.getElementById('urlCountLabel').textContent = '0 links';
+                    document.getElementById('paginationBar').style.display = 'none';
+
+                    grid.innerHTML = `
+                        <div class="empty-state">
+                            <span class="empty-icon">🎬</span>
+                            <h3>No links yet</h3>
+                            <p>Paste a URL above and hit "Get Short Link" to get started</p>
+                        </div>
+                    `;
+                }
+
+            } catch (err) {
+                grid.innerHTML = `
+                    <div class="empty-state">
+                        <span class="empty-icon">⚠️</span>
+                        <h3>Could not load links</h3>
+                        <p>Check your server connection and try again</p>
+                    </div>
+                `;
+            }
+        }
+
+
+        // ============================================================
+        // DELETE URL
+        // ============================================================
+        async function deleteURL(shortCode) {
+            if (!confirm(`Delete "${shortCode}"? This cannot be undone.`)) return;
+
+            try {
+                const response = await fetch(`/api/urls/${shortCode}`, { method: 'DELETE' });
+                const data = await response.json();
+
+                if (data.success) {
+                    const el = document.getElementById(`url-${shortCode}`);
+                    if (el) {
+                        el.style.transition = 'all 0.35s ease';
+                        el.style.opacity = '0';
+                        el.style.transform = 'scale(0.93) translateY(8px)';
+                        setTimeout(() => { el.remove(); loadURLs(); }, 360);
+                    }
+                } else {
+                    alert(`Error: ${data.error}`);
+                }
+            } catch (err) {
+                alert('Failed to delete. Network error.');
+            }
+        }
+
+
+        // ============================================================
+        // HELPERS
+        // ============================================================
+        function showError(msg) {
+            const el = document.getElementById('errorMsg');
+            el.textContent = `⚠️  ${msg}`;
+            el.classList.add('show');
+        }
+
+        function hideError() {
+            document.getElementById('errorMsg').classList.remove('show');
+        }
+
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            try {
+                const d = new Date(dateStr);
+                return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+            } catch { return dateStr; }
+        }
+
+
+        // ── Boot ───────────────────────────────────────────────
+        loadURLs();
+    </script>
+
+</body>
+
+</html>

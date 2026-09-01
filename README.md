@@ -139,6 +139,5 @@ python-url-shortener/
 
 If you'd like to talk about this project or potential backend/full-stack developer opportunities, feel free to connect!
 
-* **GitHub**: [Your GitHub Profile](https://github.com)
-* **LinkedIn**: [Your LinkedIn Profile](https://linkedin.com)
-* **Email**: your.email@example.com
+* **LinkedIn**: https://www.linkedin.com/in/ritesh-patil-4197b9297/
+* **Email**:patilritesh@gmail.com

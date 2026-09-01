@@ -550,24 +550,13 @@ def create_app(config_name='default'):
     return app  # Return the configured app
 
 
-# ============================================================
-# APPLICATION ENTRY POINT
-# ============================================================
-"""
-WHY if __name__ == '__main__'?
-- This code only runs when you execute: python app.py
-- If another file imports app.py, this code does NOT run
-- Prevents accidentally starting server when importing
+import os
 
-__name__: 
-- When running directly: __name__ == '__main__'
-- When imported: __name__ == 'app' (filename)
-"""
+# Module-level application instance for WSGI servers (e.g. gunicorn app:app)
+env = os.environ.get('FLASK_ENV', 'production')
+app = create_app(env)
 
 if __name__ == '__main__':
-    # Create the application
-    app = create_app('development')
-    
     print("\n" + "="*50)
     print("🚀 URL Shortener Server Starting!")
     print("="*50)
@@ -576,8 +565,5 @@ if __name__ == '__main__':
     print("📍 All URLs: http://localhost:5000/api/urls")
     print("="*50 + "\n")
     
-    # Start the development server
-    # debug=True: auto-restart on code changes, detailed error pages
-    # host='0.0.0.0': accept connections from any IP (not just localhost)
-    # port=5000: listen on port 5000
-    app.run(debug=True, host='0.0.0.0', port=5000)
+    # Start server
+    app.run(debug=(env == 'development'), host='0.0.0.0', port=int(os.environ.get('PORT', 5000)))

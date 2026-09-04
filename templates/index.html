@@ -137,7 +137,10 @@
 
         // ── Navbar scroll effect ────────────────────────────────
         window.addEventListener('scroll', () => {
-            document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 50);
+            const navbar = document.getElementById('navbar');
+            if (navbar) {
+                navbar.classList.toggle('scrolled', window.scrollY > 50);
+            }
         });
 
         // ── Enter key shortcut ──────────────────────────────────

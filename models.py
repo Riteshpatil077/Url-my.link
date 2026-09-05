@@ -2,7 +2,8 @@
 from datetime import datetime
 from database import db 
 
-from flask import current_app, has_app_context
+# pyrefly: ignore [missing-import]
+from flask import current_app, has_app_context, request, has_request_context
 
 class URL(db.Model):
     __tablename__ = 'urls'
@@ -27,7 +28,9 @@ class URL(db.Model):
 
     def to_dict(self):
         base_url = 'http://localhost:5000'
-        if has_app_context():
+        if has_request_context():
+            base_url = request.host_url
+        elif has_app_context():
             base_url = current_app.config.get('BASE_URL', 'http://localhost:5000')
         base_url = base_url.rstrip('/')
 

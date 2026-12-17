@@ -140,4 +140,4 @@ python-url-shortener/
 If you'd like to talk about this project or potential backend/full-stack developer opportunities, feel free to connect!
 
 * **LinkedIn**: https://www.linkedin.com/in/ritesh-patil-4197b9297/
-* **Email**:patilritesh@gmail.com
+* **Email**:patilritesh7172@gmail.com
